@@ -3,8 +3,8 @@
 name: Smoke testing
 
 on:
-#  push:
-#    branches: [main]
+  #  push:
+  #    branches: [main]
   # schedule:
   #   - cron: "11 04 * * 4" # catch SNAPSHOT breaking changes
   workflow_dispatch:
@@ -22,17 +22,16 @@ jobs:
         uses: actions/setup-java@v6
         with:
           java-version: 21
-          distribution: 'temurin'
+          distribution: "temurin"
       - name: Build Lyo Client samples
         run: |
           mvn -B clean verify -Dspotless.skip=true --file lyo-client-samples/pom.xml
-      # Disabled while the live jazz.net instances are unavailable.
-      # - name: E2E client samples tests on ELM @ Jazz.net
-      #   run: ./bin/test-jazz_net.sh
-      #   env:
-      #     JAZZ_NET_USERNAME: ${{ secrets.JAZZ_NET_USERNAME }}
-      #     JAZZ_NET_PASSWORD: ${{ secrets.JAZZ_NET_PASSWORD }}
-      #     JAZZ_NET_PROJECT_ID: ${{ vars.JAZZ_NET_PROJECT_ID }}
+      - name: E2E client samples tests on ELM @ Jazz.net
+        run: ./bin/test-jazz_net.sh
+        env:
+          JAZZ_NET_USERNAME: ${{ secrets.JAZZ_NET_USERNAME }}
+          JAZZ_NET_PASSWORD: ${{ secrets.JAZZ_NET_PASSWORD }}
+          JAZZ_NET_PROJECT_ID: ${{ vars.JAZZ_NET_PROJECT_ID }}
       # - name: E2E client samples tests on ELM @ IBM Nordic
       #   run: ./bin/test-jazz_nordic.sh
       #   env:
