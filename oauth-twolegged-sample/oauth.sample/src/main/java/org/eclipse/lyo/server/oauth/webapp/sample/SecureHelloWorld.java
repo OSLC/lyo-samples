@@ -16,6 +16,7 @@
 package org.eclipse.lyo.server.oauth.webapp.sample;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
 
 import javax.servlet.ServletContextEvent;
 import javax.servlet.ServletContextListener;
@@ -29,10 +30,15 @@ import javax.ws.rs.core.MediaType;
 import javax.ws.rs.core.Response;
 import javax.ws.rs.core.Response.Status;
 
+import net.oauth.OAuth;
+import net.oauth.OAuthAccessor;
 import net.oauth.OAuthException;
+import net.oauth.OAuthMessage;
+import net.oauth.OAuthProblemException;
 import net.oauth.server.OAuthServlet;
 
 import org.eclipse.lyo.server.oauth.consumerstore.RdfConsumerStore;
+import org.eclipse.lyo.server.oauth.core.consumer.LyoOAuthConsumer;
 import org.eclipse.lyo.server.oauth.core.Application;
 import org.eclipse.lyo.server.oauth.core.AuthenticationException;
 import org.eclipse.lyo.server.oauth.core.OAuthConfiguration;
@@ -117,15 +123,37 @@ public class SecureHelloWorld implements ServletContextListener {
 	public void contextDestroyed(ServletContextEvent event) {
 	}
 
+	private void validateTwoLeggedOAuth(OAuthMessage message)
+			throws IOException, OAuthException, URISyntaxException {
+		OAuthConfiguration config = OAuthConfiguration.getInstance();
+		LyoOAuthConsumer consumer = config.getConsumerStore().getConsumer(message);
+		if (consumer == null || consumer.isProvisional() || !consumer.isTrusted()) {
+			throw new OAuthProblemException(OAuth.Problems.TOKEN_REJECTED);
+		}
+
+		OAuthAccessor accessor = new OAuthAccessor(consumer);
+		accessor.requestToken = message.getToken();
+		accessor.tokenSecret = "";
+		config.getValidator().validateMessage(message, accessor);
+	}
+
 	@GET
 	public Response helloWorld() throws IOException, ServletException {
 		try {
-			OAuthRequest request = new OAuthRequest(httpRequest);
-			request.validate();
+			OAuthMessage message = OAuthServlet.getMessage(httpRequest, null);
+			String token = message.getToken();
+			if (token == null || token.isEmpty()) {
+				validateTwoLeggedOAuth(message);
+			} else {
+				OAuthRequest request = new OAuthRequest(httpRequest);
+				request.validate();
+			}
 		} catch (OAuthException e) {
 			// Request failed validation. Send an unauthorized response.
 			OAuthServlet.handleException(httpResponse, e, REALM);
 			return Response.status(Status.UNAUTHORIZED).build();
+		} catch (URISyntaxException e) {
+			throw new ServletException(e);
 		}
 
 		// Validation passed. Respond with the secret message.
