@@ -17,16 +17,7 @@ package org.eclipse.lyo.client.oauth.sample;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
-import java.security.GeneralSecurityException;
-import java.security.cert.X509Certificate;
 import java.util.Properties;
-
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLException;
-import javax.net.ssl.SSLSession;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 
 import net.oauth.OAuthAccessor;
 import net.oauth.OAuthConsumer;
@@ -38,9 +29,6 @@ import org.apache.http.Header;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.HttpClient;
 import org.apache.http.client.methods.HttpGet;
-import org.apache.http.conn.scheme.Scheme;
-import org.apache.http.conn.ssl.SSLSocketFactory;
-import org.apache.http.conn.ssl.X509HostnameVerifier;
 import org.apache.http.impl.client.DefaultHttpClient;
 import org.apache.http.util.EntityUtils;
 
@@ -81,7 +69,7 @@ public class OAuthClient
 	public static void get(final String uri) throws OAuthException, IOException, URISyntaxException {
 		final HttpClient client = getClient();
 		final OAuthAccessor accessor = getOAuthAccessor();
-		final OAuthMessage message = accessor.newRequestMessage("GET", uri, null);
+		final OAuthMessage message = newRequestMessage(uri, accessor);
 		final String authHeader = message.getAuthorizationHeader(null);
 
 		System.out.println("GET " + uri);
@@ -104,48 +92,30 @@ public class OAuthClient
 	}
 
 	private static OAuthAccessor getOAuthAccessor() {
-		final String key = oAuthProperties.getProperty("consumer_key");
+		return getOAuthAccessor(oAuthProperties);
+	}
+
+	static OAuthAccessor getOAuthAccessor(Properties properties) {
+		final String key = properties.getProperty("consumer_key");
 		// treat the secret like a password!
-		final String secret = oAuthProperties.getProperty("consumer_secret");
+		final String secret = properties.getProperty("consumer_secret");
 
 		// the constructor properties for OAuthServiceProvider are not required for two-legged OAuth
 		final OAuthServiceProvider provider = new OAuthServiceProvider(null, null, null);
 		final OAuthConsumer consumer = new OAuthConsumer("", key, secret, provider);
 		final OAuthAccessor accessor = new OAuthAccessor(consumer);
 		accessor.accessToken = "";
+		accessor.tokenSecret = "";
 
 		return accessor;
 	}
 
-	private static HttpClient getClient() {
-		final HttpClient client = new DefaultHttpClient();
-		disableCertificateValidation(client);
-
-		return client;
+	static OAuthMessage newRequestMessage(String uri, OAuthAccessor accessor)
+			throws OAuthException, IOException, URISyntaxException {
+		return accessor.newRequestMessage("GET", uri, null);
 	}
 
-	// not recommended for production environments!
-	// needed if the server uses self-signed certificates, however
-	private static void disableCertificateValidation(HttpClient client) {
-		try {
-			final SSLContext sc = SSLContext.getInstance("SSL");
-			sc.init(null, new TrustManager[] {
-				new X509TrustManager() {
-					public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-					public void checkClientTrusted( java.security.cert.X509Certificate[] certs, String authType) { }
-					public void checkServerTrusted( java.security.cert.X509Certificate[] certs, String authType) { }
-				}
-			}, new java.security.SecureRandom());
-			final SSLSocketFactory socketFactory = new SSLSocketFactory(sc, new X509HostnameVerifier() {
-				public void verify(String string, SSLSocket ssls) throws IOException {}
-				public void verify(String string, X509Certificate xc) throws SSLException {}
-				public void verify(String string, String[] strings, String[] strings1) throws SSLException {}
-				public boolean verify(String string, SSLSession ssls) {
-					return true;
-				}
-			});
-			final Scheme https = new Scheme("https", 443, socketFactory);
-			client.getConnectionManager().getSchemeRegistry().register(https);
-		} catch (GeneralSecurityException e) {}
+	private static HttpClient getClient() {
+		return new DefaultHttpClient();
 	}
 }
